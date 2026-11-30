@@ -255,3 +255,46 @@ def test_price_source_url_never_appears_on_the_page():
         evidence_urls = {ev["source_url"] for ev in record["evidence"]}
         if record["price_source_url"] not in evidence_urls:
             assert record["price_source_url"] not in shown
+
+
+def test_reset_returns_every_input_to_default_and_clears_results():  # FR-12
+    at = run()
+    at.selectbox[1].select("WIRELESS").run()
+    at.multiselect[0].select("MICROPHONE").run()
+    at = submit(at, "300", toggles=(0,))
+    assert [s.value for s in at.subheader] == ["Your preferences", "Recommendations"]
+
+    reset = next(b for b in at.button if b.label == "Reset")
+    reset.click().run()
+
+    assert at.text_input[0].value == ""
+    assert at.selectbox[0].value is None and at.selectbox[1].value is None
+    assert at.multiselect[0].value == []
+    assert len(at.toggle) == 0
+    assert "Recommendations" not in [s.value for s in at.subheader]
+    assert not at.error
+
+
+def test_reset_clears_a_budget_error():  # FR-12, FR-03
+    at = submit(run(), "abc")
+    assert at.error
+    next(b for b in at.button if b.label == "Reset").click().run()
+    assert not at.error
+
+
+def test_match_summary_shows_met_missing_and_unverified(monkeypatch, tmp_path):  # FR-19
+    products = json.loads(CATALOG.read_text(encoding="utf-8"))
+    # sony-wf-c510 claims microphone and water resistance, not noise cancelling
+    record = next(p for p in products if p["product_id"] == "sony-wf-c510")
+    record["evidence"] = [  # keep the claim, drop its evidence
+        e for e in record["evidence"] if e["supported_attribute"] != "WATER_RESISTANT"
+    ]
+    use_catalog(monkeypatch, tmp_path, json.dumps([record]))
+    at = run(features=["MICROPHONE", "WATER_RESISTANT", "NOISE_CANCELLING"])
+    at = submit(at, "300")
+    lines = [m.value for m in at.markdown]
+    assert any(v.startswith("**Matches:**") and "Microphone" in v for v in lines)
+    assert any(v.startswith("**Doesn't have:**") and "Active noise" in v for v in lines)
+    assert any(
+        v.startswith("**Not verified:**") and "Water resistant" in v for v in lines
+    )

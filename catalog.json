@@ -13,8 +13,7 @@
       "NOISE_CANCELLING",
       "MICROPHONE",
       "MULTIPOINT",
-      "FOLDABLE",
-      "LONG_BATTERY"
+      "FOLDABLE"
     ],
     "evidence": [
       {
@@ -70,15 +69,6 @@
         "source_name": "Bose, QuietComfort Ultra Headphones (2nd Gen) press release (10 Sep 2025)",
         "checked_on": "2026-11-08",
         "source_url": "https://www.bose.com/pressroom/bose-unveils-the-next-generation-of-the-quietcomfort-ultra-headphones"
-      },
-      {
-        "evidence_id": "bose-qc-ultra-headphones-2nd-gen-e7",
-        "supported_attribute": "LONG_BATTERY",
-        "factual_claim": "Up to 30 hours of play time (23 hours with Immersive Audio on, 45 hours with ANC off).",
-        "evidence_kind": "SPEC",
-        "source_name": "Bose, QuietComfort Ultra Headphones (2nd Gen) press release (10 Sep 2025)",
-        "checked_on": "2026-11-08",
-        "source_url": "https://www.bose.com/pressroom/bose-unveils-the-next-generation-of-the-quietcomfort-ultra-headphones"
       }
     ],
     "updated_on": "2026-11-08"
@@ -96,8 +86,7 @@
     "feature_tags": [
       "MICROPHONE",
       "MULTIPOINT",
-      "FOLDABLE",
-      "LONG_BATTERY"
+      "FOLDABLE"
     ],
     "evidence": [
       {
@@ -140,15 +129,6 @@
         "evidence_id": "marshall-major-v-e5",
         "supported_attribute": "FOLDABLE",
         "factual_claim": "Foldable design: yes.",
-        "evidence_kind": "SPEC",
-        "source_name": "Marshall, Major V product page and specifications",
-        "checked_on": "2026-11-08",
-        "source_url": "https://www.marshall.com/bm/en/product/major-v"
-      },
-      {
-        "evidence_id": "marshall-major-v-e6",
-        "supported_attribute": "LONG_BATTERY",
-        "factual_claim": "100+ hours of wireless playtime.",
         "evidence_kind": "SPEC",
         "source_name": "Marshall, Major V product page and specifications",
         "checked_on": "2026-11-08",

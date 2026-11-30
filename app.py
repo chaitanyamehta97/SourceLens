@@ -20,8 +20,9 @@ What this version does:
            the price source link is never shown
     SEC-02 evidence links are http/https only and show their domain
     NFR-07 every control has a visible label
+    FR-12  a Reset button returns every input to its default and clears results
 
-Not yet (W13): comparison (FR-11) and Reset (FR-12).
+Not yet (W13): comparison (FR-11).
 
 The UI never reads the catalog file itself: it calls catalog_loader and
 recommender, so the storage choice (ADR-0003) does not affect this file.
@@ -103,6 +104,17 @@ def _submit() -> None:
     )
     state["errors"] = errors
     state["request"] = request
+
+
+FORM_KEYS = ("budget", "type", "connection", "features", "errors", "request")
+
+
+def _reset() -> None:
+    """FR-12: clear every input, must-have toggle, error and result back to defaults."""
+    state = st.session_state
+    for key in list(state.keys()):
+        if key in FORM_KEYS or str(key).startswith("must_"):
+            del state[key]
 
 
 def _field_error(name: str) -> None:
@@ -246,12 +258,16 @@ if selected:
     for value in selected:
         st.toggle(f"Must-have: {label(value)}", key=f"must_{value}")
 
-st.button(
-    "Get recommendations",
-    type="primary",
-    on_click=_submit,
-    disabled=catalog["status"] == "failed",  # FR-16: block requests
-)
+submit_col, reset_col = st.columns([3, 1])
+with submit_col:
+    st.button(
+        "Get recommendations",
+        type="primary",
+        on_click=_submit,
+        disabled=catalog["status"] == "failed",  # FR-16: block requests
+    )
+with reset_col:
+    st.button("Reset", on_click=_reset)  # FR-12
 
 # ---------- results ----------
 
