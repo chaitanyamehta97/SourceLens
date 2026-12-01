@@ -262,7 +262,7 @@ def test_reset_returns_every_input_to_default_and_clears_results():  # FR-12
     at.selectbox[1].select("WIRELESS").run()
     at.multiselect[0].select("MICROPHONE").run()
     at = submit(at, "300", toggles=(0,))
-    assert [s.value for s in at.subheader] == ["Your preferences", "Recommendations"]
+    assert "Recommendations" in [s.value for s in at.subheader]
 
     reset = next(b for b in at.button if b.label == "Reset")
     reset.click().run()
@@ -298,3 +298,63 @@ def test_match_summary_shows_met_missing_and_unverified(monkeypatch, tmp_path): 
     assert any(
         v.startswith("**Not verified:**") and "Water resistant" in v for v in lines
     )
+
+
+# ---------- W13: comparison (FR-11, FR-18 in comparison) ----------
+
+
+def chosen_results(at, count):
+    request = at.session_state["request"]
+    results = Recommender(catalog_loader.load_catalog(CATALOG), WEIGHTS).recommend(
+        request.to_recommender_prefs()
+    )
+    return [r["product"] for r in results[:count]]
+
+
+def test_compare_needs_two_products():  # FR-11
+    at = submit(run(), "2000")
+    picker = at.multiselect[1]
+    assert picker.label == "Products to compare (choose 2 or 3)"
+    assert any("at least two" in c.value for c in at.caption)
+    products = chosen_results(at, 1)
+    picker.set_value([products[0]["product_id"]]).run()
+    assert any("at least two" in c.value for c in at.caption)
+
+
+def test_compare_shows_same_fields_side_by_side():  # FR-11, FR-18
+    at = submit(run(), "2000")
+    products = chosen_results(at, 2)
+    at.multiselect[1].set_value([p["product_id"] for p in products]).run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    for product in products:
+        assert plain(product["name"]) in text
+    for row_label in ("Price", "Type", "Connection", "Sources"):
+        assert f"**{row_label}**" in text
+    notes = [c.value for c in at.caption if PRICE_NOTE_TEXT in c.value]
+    assert len(notes) >= 3 + 2  # 3 result cards + 2 comparison prices
+
+
+def test_compare_marks_missing_values_not_available():  # FR-11
+    at = submit(run(), "2000")
+    products = chosen_results(at, 3)
+    at.multiselect[1].set_value([p["product_id"] for p in products]).run()
+    missing = [
+        tag
+        for tag in ("NOISE_CANCELLING", "MICROPHONE", "MULTIPOINT", "FOLDABLE")
+        if any(tag not in p["feature_tags"] for p in products)
+    ]
+    assert missing, "fixture should include a product without some feature"
+    assert any(m.value == "not available" for m in at.markdown)
+
+
+def test_new_search_and_reset_clear_the_comparison():  # FR-11, FR-12
+    at = submit(run(), "2000")
+    products = chosen_results(at, 2)
+    at.multiselect[1].set_value([p["product_id"] for p in products]).run()
+    at.button[0].click().run()  # search again
+    assert at.multiselect[1].value == []
+    at.multiselect[1].set_value([p["product_id"] for p in products]).run()
+    next(b for b in at.button if b.label == "Reset").click().run()
+    assert "compare" not in at.session_state
+    assert "Compare" not in [s.value for s in at.subheader]
