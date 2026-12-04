@@ -21,8 +21,8 @@ What this version does:
     SEC-02 evidence links are http/https only and show their domain
     NFR-07 every control has a visible label
     FR-12  a Reset button returns every input to its default and clears results
-
-Not yet (W13): comparison (FR-11).
+    FR-11  two or three results can be compared side by side; values the
+           catalog does not have read "not available"
 
 The UI never reads the catalog file itself: it calls catalog_loader and
 recommender, so the storage choice (ADR-0003) does not affect this file.
@@ -35,6 +35,7 @@ from pathlib import Path
 import streamlit as st
 
 import catalog_loader
+from comparison import MAX_COMPARE, MIN_COMPARE, comparison_rows
 from evidence_panel import OUTDATED_LABEL, UNAVAILABLE, evidence_rows
 from preferences import (
     build_request,
@@ -104,9 +105,18 @@ def _submit() -> None:
     )
     state["errors"] = errors
     state["request"] = request
+    state.pop("compare", None)  # a new search starts a new comparison
 
 
-FORM_KEYS = ("budget", "type", "connection", "features", "errors", "request")
+FORM_KEYS = (
+    "budget",
+    "type",
+    "connection",
+    "features",
+    "errors",
+    "request",
+    "compare",
+)
 
 
 def _reset() -> None:
@@ -194,6 +204,39 @@ def show_sources(product: dict, attributes: list, request) -> None:
             if row["outdated"]:
                 details += f" · :orange[:material/warning: {OUTDATED_LABEL}]"
             st.caption(details)
+
+
+def show_comparison(results: list) -> None:
+    """FR-11: pick two or three results and see the same fields side by side."""
+    if len(results) < MIN_COMPARE:
+        return
+    by_id = {r["product"]["product_id"]: r["product"] for r in results}
+    st.subheader("Compare")
+    chosen = st.multiselect(
+        f"Products to compare (choose {MIN_COMPARE} or {MAX_COMPARE})",
+        options=list(by_id),
+        format_func=lambda pid: by_id[pid]["name"],
+        max_selections=MAX_COMPARE,
+        key="compare",
+        placeholder="Choose products",
+    )
+    if len(chosen) < MIN_COMPARE:
+        st.caption("Choose at least two products to see them side by side.")
+        return
+    products = [by_id[pid] for pid in chosen]
+    widths = [1.2] + [2] * len(products)
+    header = st.columns(widths)
+    for col, product in zip(header[1:], products, strict=True):
+        col.markdown(f"**{plain(product['name'])}**")
+    for row in comparison_rows(products):
+        cols = st.columns(widths)
+        cols[0].markdown(f"**{plain(row['label'])}**")
+        for col, cell in zip(cols[1:], row["cells"], strict=True):
+            col.markdown(plain(cell["text"]))
+            if cell["note"]:
+                col.caption(plain(cell["note"]))  # FR-18 in the comparison too
+            for domain, href in cell["links"]:  # SEC-02, as in the Sources panel
+                col.markdown(f"[{plain(domain)} :material/open_in_new:]({href})")
 
 
 # ---------- page ----------
@@ -288,3 +331,4 @@ if (
         )
     else:
         show_results(results, request)
+        show_comparison(results)
