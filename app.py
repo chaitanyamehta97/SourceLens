@@ -119,12 +119,24 @@ FORM_KEYS = (
 )
 
 
+FORM_DEFAULTS = {"budget": "", "type": None, "connection": None, "features": []}
+
+
 def _reset() -> None:
-    """FR-12: clear every input, must-have toggle, error and result back to defaults."""
+    """FR-12: clear every input, must-have toggle, error and result back to defaults.
+
+    Widget keys get their default written in, not deleted: a deleted key
+    resets the value on the server, but the browser keeps showing (and
+    resending) what was typed, so the next search would reuse it.
+    """
     state = st.session_state
+    for key, default in FORM_DEFAULTS.items():
+        state[key] = default
     for key in list(state.keys()):
-        if key in FORM_KEYS or str(key).startswith("must_"):
-            del state[key]
+        if str(key).startswith("must_"):
+            state[key] = False
+        elif key in FORM_KEYS and key not in FORM_DEFAULTS:
+            del state[key]  # errors, request, compare: not form widgets
 
 
 def _field_error(name: str) -> None:
@@ -269,6 +281,7 @@ st.selectbox(
     options=[None, *type_options()],
     format_func=lambda v: "No preference" if v is None else label(v),
     key="type",
+    placeholder="No preference",  # shown after Reset, same as the default
 )
 _field_error("type")
 
@@ -277,6 +290,7 @@ st.selectbox(
     options=[None, *connection_options()],
     format_func=lambda v: "No preference" if v is None else label(v),
     key="connection",
+    placeholder="No preference",  # shown after Reset, same as the default
 )
 _field_error("connection")
 
