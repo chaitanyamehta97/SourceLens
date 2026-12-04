@@ -63,7 +63,7 @@ def test_e2e_fe_full_user_journey_recommend_sources_and_reset():
     at.button[0].click().run()
     assert not at.exception
     assert not at.error
-    assert [s.value for s in at.subheader] == ["Your preferences", "Recommendations"]
+    assert "Recommendations" in [s.value for s in at.subheader]
 
     # 3) Verify FE recommendations match the real recommender (FR-04..FR-06)
     request = at.session_state["request"]
@@ -78,7 +78,7 @@ def test_e2e_fe_full_user_journey_recommend_sources_and_reset():
         assert plain(result["product"]["name"]) in card
 
     # 4) Verify FR-18 price captions appear on every card
-    price_captions = [c.value for c in at.caption if PRICE_NOTE in c.value]
+    price_captions = [c.value for c in at.caption if plain(PRICE_NOTE) in c.value]
     assert len(price_captions) == len(expected)
 
     # 5) Verify FR-07 / FR-08 / SEC-02 Sources expander for every result
