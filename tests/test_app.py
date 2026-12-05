@@ -358,3 +358,30 @@ def test_new_search_and_reset_clear_the_comparison():  # FR-11, FR-12
     next(b for b in at.button if b.label == "Reset").click().run()
     assert "compare" not in at.session_state
     assert "Compare" not in [s.value for s in at.subheader]
+
+
+def test_reset_writes_defaults_into_the_form_keys():  # FR-12, found in the browser
+    """Deleting the keys passed AppTest but left the browser showing old values.
+
+    Reset must write each default in, so the browser redraws the empty form and
+    the next search cannot reuse a stale budget or feature.
+    """
+    at = run(connection="WIRELESS", features=["MICROPHONE"])
+    at = submit(at, "300", toggles=(0,))
+    next(b for b in at.button if b.label == "Reset").click().run()
+    state = at.session_state
+    assert state["budget"] == ""
+    assert state["type"] is None and state["connection"] is None
+    assert state["features"] == []
+    assert at.selectbox[0].placeholder == at.selectbox[1].placeholder == "No preference"
+
+
+# ---------- ranking explanation (FR-05, FR-06; T06 pilot finding) ----------
+
+
+def test_every_card_says_why_it_ranks_where_it_does():
+    at = submit(run(connection="WIRELESS", features=["NOISE_CANCELLING"]), "300")
+    cards = [m.value for m in at.markdown if m.value.startswith("Ranked \\#")]
+    assert len(cards) == len(at.expander) > 0
+    for rank, text in enumerate(cards, start=1):
+        assert text.startswith(f"Ranked \\#{rank}: ")

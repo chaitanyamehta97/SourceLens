@@ -11,6 +11,8 @@ What this version does:
     FR-16  if the catalog fails to load, a nontechnical error and no submit
     FR-17  persistent notice that results come from fixed rules, not generative AI
     FR-19  for each result, which wanted items are met, not met or not verified
+    FR-05/FR-06  each result says why it ranks where it does (ties included),
+           in at most 3 template sentences built by evidence.py
     FR-07/FR-08/FR-15  a "Sources" panel under each result shows the evidence
            behind every reason: claim, source, kind, date checked, and
            "source may be outdated" after 180 days
@@ -36,7 +38,8 @@ import streamlit as st
 
 import catalog_loader
 from comparison import MAX_COMPARE, MIN_COMPARE, comparison_rows
-from evidence_panel import OUTDATED_LABEL, UNAVAILABLE, evidence_rows
+from evidence import explain_results
+from evidence_panel import OUTDATED_LABEL, UNAVAILABLE
 from preferences import (
     build_request,
     connection_options,
@@ -119,12 +122,24 @@ FORM_KEYS = (
 )
 
 
+FORM_DEFAULTS = {"budget": "", "type": None, "connection": None, "features": []}
+
+
 def _reset() -> None:
-    """FR-12: clear every input, must-have toggle, error and result back to defaults."""
+    """FR-12: clear every input, must-have toggle, error and result back to defaults.
+
+    Widget keys get their default written in, not deleted: a deleted key
+    resets the value on the server, but the browser keeps showing (and
+    resending) what was typed, so the next search would reuse it.
+    """
     state = st.session_state
+    for key, default in FORM_DEFAULTS.items():
+        state[key] = default
     for key in list(state.keys()):
-        if key in FORM_KEYS or str(key).startswith("must_"):
-            del state[key]
+        if str(key).startswith("must_"):
+            state[key] = False
+        elif key in FORM_KEYS and key not in FORM_DEFAULTS:
+            del state[key]  # errors, request, compare: not form widgets
 
 
 def _field_error(name: str) -> None:
@@ -150,13 +165,18 @@ def show_results(results: list, request) -> None:
         st.write("Active filters (none were relaxed): " + "; ".join(filters) + ".")
         return
 
-    for rank, result in enumerate(results, start=1):
+    explanations = explain_results(results, date.today())  # evidence.py: FR-05..FR-09
+    for rank, (result, why) in enumerate(zip(results, explanations, strict=True), 1):
         product = result["product"]
         with st.container(border=True):
             st.markdown(
                 f"**#{rank} {plain(product['name'])}** · {plain(format_price(product))}"
             )
             st.caption(plain(price_caption(product)))  # FR-18
+            # FR-06: the explanation is at most 3 template sentences in total
+            st.markdown(plain(why["ranking"]))
+            if why["reasons"]:
+                st.markdown("\n".join(f"- {plain(t)}" for t in reason_texts(why)))
             matched = [
                 attribute_label(a, request) for a in result["matched_attributes"]
             ]
@@ -176,12 +196,16 @@ def show_results(results: list, request) -> None:
                 st.markdown("**Doesn't have:** " + plain(", ".join(not_met)))
             if unverified:
                 st.markdown("**Not verified:** " + plain(", ".join(unverified)))
-            show_sources(product, result["matched_attributes"], request)
+            show_sources(why["evidence_rows"], request)
 
 
-def show_sources(product: dict, attributes: list, request) -> None:
+def reason_texts(why: dict) -> list:
+    """Reason sentences from evidence.py, each ending in a full stop."""
+    return [r["sentence"].rstrip(".") + "." for r in why["reasons"]]
+
+
+def show_sources(rows: list, request) -> None:
     """FR-07, FR-08, FR-15: evidence behind each reason, in an openable panel."""
-    rows = evidence_rows(product, attributes, date.today())
     if not rows:
         return
     with st.expander(f"Sources for these reasons ({len(rows)})"):
@@ -269,6 +293,7 @@ st.selectbox(
     options=[None, *type_options()],
     format_func=lambda v: "No preference" if v is None else label(v),
     key="type",
+    placeholder="No preference",  # shown after Reset, same as the default
 )
 _field_error("type")
 
@@ -277,6 +302,7 @@ st.selectbox(
     options=[None, *connection_options()],
     format_func=lambda v: "No preference" if v is None else label(v),
     key="connection",
+    placeholder="No preference",  # shown after Reset, same as the default
 )
 _field_error("connection")
 
