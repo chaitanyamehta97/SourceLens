@@ -1,0 +1,32 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]   # NFR-08: Ubuntu 22.04 and Windows
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt pytest-cov pip-audit
+      - name: Catalog is in sync with the curation files (NFR-10)
+        run: python -m pytest -q tests/test_catalog_complete.py
+      - name: Full test suite with coverage
+        run: python -m pytest -q --cov=. --cov-report=term
+      - name: Dependency audit (SEC-06)
+        run: pip-audit -r requirements.txt
